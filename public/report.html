@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Опрос стратсессии</title>
+<base target="_top">
+<meta charset="utf-8">
+
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--ink:#0f1b2d;--muted:#5d6b7e;--line:#dfe3e9;--acc:#0b3d91;--acc2:#c9d6f0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  .eyebrow{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);font-weight:600}
+  /* QR-экран */
+  .qr{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:6vw;padding:4vh 5vw;flex-wrap:wrap}
+  .qr .txt{max-width:560px}
+  .qr h1{font-size:clamp(28px,4.2vw,56px);line-height:1.1;margin:10px 0 18px}
+  .qr ol{font-size:clamp(16px,1.6vw,22px);color:var(--muted);padding-left:1.2em;margin:0 0 24px}
+  .qr .cnt{font-size:clamp(18px,1.8vw,26px)}
+  .qr .cnt b{font-size:clamp(40px,5vw,72px);color:var(--acc);display:block;line-height:1}
+  .qr .code{background:#fff;padding:22px;border-radius:20px;border:1px solid var(--line)}
+  .qr .code svg{width:min(42vw,62vh);height:auto;display:block}
+  .qr .url{font-size:12px;color:var(--muted);word-break:break-all;margin-top:10px;max-width:min(42vw,62vh)}
+  /* Итоги */
+  .res{max-width:1180px;margin:0 auto;padding:28px 20px 40px}
+  .res header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  .res h1{font-size:30px;margin:6px 0 0}
+  .meta{color:var(--muted);font-size:14px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .kpi .l{font-size:13px;color:var(--muted)}
+  .kpi .v{font-size:36px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums}
+  .kpi .v small{font-size:16px;color:var(--muted);font-weight:500}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h2{font-size:16px;margin:0 0 14px}
+  .card.wide{grid-column:1/-1}
+  .hb{display:grid;grid-template-columns:minmax(140px,38%) 1fr 48px;align-items:center;gap:10px;margin:9px 0;font-size:14px}
+  .hb .track{height:14px;background:#eef1f5;border-radius:7px;overflow:hidden}
+  .hb .fill{height:100%;background:var(--acc);border-radius:7px;transition:width .4s}
+  .hb .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:500}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .empty{color:var(--muted);padding:40px;text-align:center}
+  @media(max-width:760px){.kpis{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}.qr .code svg,.qr .url{width:80vw;max-width:80vw}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var MODE = location.pathname==='/qr'?'qr':'results';
+var APP_URL = location.origin+'/';
+var root = document.getElementById('root');
+function el(tag, cls, text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+
+/* ---------- QR-экран ---------- */
+function renderQr(){
+  var w=el('div','qr');
+  var t=el('div','txt');
+  t.appendChild(el('div','eyebrow','Стратсессия ИТ + ОД + ИИ + ИБ'));
+  t.appendChild(el('h1',null,'Оцените сегодняшний день'));
+  var ol=el('ol');
+  ['Формат','Эффективность работы команды','Что мешает масштабировать агентов на всю компанию'].forEach(function(s){ ol.appendChild(el('li',null,s)); });
+  t.appendChild(ol);
+  var c=el('div','cnt'); var b=el('b',null,'0'); c.appendChild(b); c.appendChild(document.createTextNode('ответов получено'));
+  t.appendChild(c);
+  var code=el('div','code'); var holder=el('div');
+  code.appendChild(holder); code.appendChild(el('div','url',APP_URL));
+  w.appendChild(t); w.appendChild(code); root.appendChild(w);
+  var img=el('img');img.src='/qr.svg';img.alt='QR для открытия анкеты';img.style.width='100%';holder.appendChild(img);
+  function tick(){fetch('/api/results').then(r=>{if(!r.ok)throw Error();return r.json()}).then(s=>b.textContent=s.count).catch(()=>b.textContent='—');}
+  tick(); setInterval(tick, 8000);
+}
+
+/* ---------- Итоги ---------- */
+function bars(list, total){
+  var box=el('div'); var max=Math.max.apply(null, list.map(function(x){return x.v||0;}).concat([1]));
+  list.forEach(function(x){
+    var r=el('div','hb'); r.appendChild(el('div',null,x.k));
+    var tr=el('div','track'); var f=el('div','fill'); f.style.width=((x.v||0)/(total||max)*100)+'%'; tr.appendChild(f); r.appendChild(tr);
+    r.appendChild(el('div','n', x.v==null?'-':String(x.v))); box.appendChild(r);
+  });
+  return box;
+}
+function card(title, body, wide){ var c=el('div','card'+(wide?' wide':'')); c.appendChild(el('h2',null,title)); c.appendChild(body); return c; }
+function kpi(label, value, suffix){ var k=el('div','kpi'); k.appendChild(el('div','l',label)); var v=el('div','v', value==null?'-':String(value)); if(suffix){ v.appendChild(el('small',null,' '+suffix)); } k.appendChild(v); return k; }
+
+function renderResults(s){
+  root.innerHTML='';
+  var w=el('div','res');
+  var h=el('header'); var hl=el('div'); hl.appendChild(el('div','eyebrow','Итоги опроса стратсессии')); hl.appendChild(el('h1',null,'Формат, результат, блокеры'));
+  h.appendChild(hl); h.appendChild(el('div','meta', s && s.count ? ('Ответов: '+s.count+' · обновлено '+s.updated) : 'Ответов пока нет'));
+  w.appendChild(h);
+  if(!s || !s.count){ w.appendChild(el('div','empty','Ответов пока нет. Страница обновляется автоматически.')); root.appendChild(w); return; }
+
+  var ks=el('div','kpis');
+  ks.appendChild(kpi('Оценка формата', s.format, 'из 10'));
+
+
+  ks.appendChild(kpi('Эффективность команды', s.eff, 'из 10'));
+  w.appendChild(ks);
+
+  var g=el('div','grid');
+
+
+
+  w.appendChild(g); root.appendChild(w);
+}
+function load(){ fetch('/api/results').then(r=>{if(!r.ok)throw Error();return r.json()}).then(renderResults).catch(function(){ var m=root.querySelector('.meta,.empty'); if(m) m.textContent='Нет связи. Повтор через 15 секунд.'; }); }
+
+if(MODE==='qr') renderQr(); else { root.appendChild(el('div','empty','Загружаем итоги...')); load(); setInterval(load, 15000); }
+</script>
+</body>
+</html>
